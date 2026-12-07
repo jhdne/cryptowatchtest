@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Whale Radar</title>
+<style>
+body{margin:0;background:#0b0e14;color:#d6dbe5;font:14px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}h1{font-size:20px}h2{font-size:15px;margin:24px 0 8px;color:#8fa3bf}
+.row{display:flex;gap:10px;flex-wrap:wrap}.card{background:#141923;border:1px solid #232b3a;border-radius:8px;padding:10px 14px}
+.bad{color:#ff6b6b}.good{color:#4cd08a}.dim{color:#7c8799}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid #1d2431;text-align:left;vertical-align:top}
+a{color:#6aa8ff;text-decoration:none}.ai{color:#aab4c4;font-size:13px}
+</style></head><body><main>
+<h1>🐋 Whale Radar</h1><div id="status" class="dim">加载中…</div>
+<h2>巨鲸名单</h2><div id="chains" class="row"></div>
+<h2>胜率校准（推送后 24 小时实际上涨占比）</h2><div id="cal" class="row"></div>
+<h2>信号</h2><table id="signals"></table>
+<h2>巨鲸买入流水</h2><table id="feed"></table>
+</main><script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const time = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+const usd = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : (+n || 0).toFixed(0);
+const row = cells => { const tr = el('tr'); cells.forEach(c => tr.append(c instanceof Node ? c : el('td', c))); return tr; };
+async function load() {
+  const d = await (await fetch('/api/state')).json();
+  if (d.error) { $('status').textContent = '错误: ' + d.error; return; }
+  $('status').textContent = d.status ? `上次扫描 ${time(d.status.ts)} · ` + (d.status.error || JSON.stringify(d.status.report)) : '尚未扫描';
+  $('chains').replaceChildren(...Object.entries(d.chains).map(([n, m]) => {
+    const c = el('div', null, 'card'); c.append(el('b', n.toUpperCase()), el('br'));
+    c.append(m ? el('span', `${m.count} 个地址（候选 ${m.candidates}）`, m.short ? 'bad' : 'good') : el('span', '未生成', 'bad'));
+    if (m) c.append(el('br'), el('span', time(m.updated), 'dim')); return c; }));
+  $('cal').replaceChildren(...[0, 1, 2, 3, 4].map(b => { const n = d.cal[b + ':n'] || 0, w = d.cal[b + ':w'] || 0;
+    return el('div', `综合分 ${b * 20}-${b * 20 + 20}: ` + (n ? `${Math.round(w / n * 100)}%（${n} 条）` : '暂无样本'), 'card'); }));
+  $('signals').replaceChildren(row(['时间', '类型', '链', '代币', '金额', '质量/时机', '上涨概率', '分析'].map(t => el('th', t))),
+    ...d.signals.map(s => { const tok = el('td'), a = el('a', '$' + s.symbol); a.href = s.url || '#'; a.target = '_blank'; a.rel = 'noopener';
+      tok.append(a, el('div', `币龄 ${s.ageH}h · 流动性 $${usd(s.liq)}`, 'dim'));
+      const an = el('td', null, 'ai'); if (s.flags.length) an.append(el('div', '风险: ' + s.flags.join('；'), 'bad')); if (s.ai) an.append(el('div', s.ai.summary));
+      return row([time(s.ts), s.types.map(t => t === 'A' ? `共识×${s.whales}` : '新币首买').join(' '), s.chain, tok, s.eth.toFixed(2) + ' ETH',
+        `${s.Q} / ${s.T}`, Math.round(s.p * 100) + '%', an]); }));
+  $('feed').replaceChildren(row(['时间', '链', '代币', '金额', '巨鲸'].map(t => el('th', t))),
+    ...d.feed.map(b => row([time(b.ts), b.chain, '$' + b.symbol, b.eth.toFixed(2) + ' ETH', b.wallet])));
+}
+load(); setInterval(load, 30000);
+</script></body></html>
