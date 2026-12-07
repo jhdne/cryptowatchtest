@@ -1,43 +1,65 @@
 <!doctype html>
 <html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Whale Radar</title>
+<meta name="theme-color" content="#0a0d14"><title>Whale Radar</title>
 <style>
-body{margin:0;background:#0b0e14;color:#d6dbe5;font:14px/1.5 system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:16px}h1{font-size:20px}h2{font-size:15px;margin:24px 0 8px;color:#8fa3bf}
-.row{display:flex;gap:10px;flex-wrap:wrap}.card{background:#141923;border:1px solid #232b3a;border-radius:8px;padding:10px 14px}
-.bad{color:#ff6b6b}.good{color:#4cd08a}.dim{color:#7c8799}
-table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid #1d2431;text-align:left;vertical-align:top}
-a{color:#6aa8ff;text-decoration:none}.ai{color:#aab4c4;font-size:13px}
+:root{--bg:#0a0d14;--card:#121724;--line:#1f2738;--txt:#e3e8f2;--dim:#7d8aa3;--acc:#5b9dff;--ok:#3ddc97;--bad:#ff6b7a;--warn:#ffb454}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#16223d 0,var(--bg) 60%) fixed;color:var(--txt);
+font:14px/1.55 -apple-system,"PingFang SC","Segoe UI",sans-serif}
+main{max-width:1180px;margin:auto;padding:20px 16px 60px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0;letter-spacing:.3px}
+h2{font-size:13px;color:var(--dim);font-weight:600;margin:28px 0 10px;text-transform:uppercase;letter-spacing:1px}
+.sp{flex:1}.dim{color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}
+button,.chip{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
+button.pri{background:linear-gradient(135deg,#3b7bff,#7a5cff);border:0;font-weight:600}.chip.on{border-color:var(--acc);color:var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.stat{min-width:150px;flex:1}.stat b{font-size:22px;display:block}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--ok)}.dot.bad{background:var(--bad)}
+.sig{display:grid;grid-template-columns:1fr auto;gap:6px 12px}.sig.new{animation:glow 2.4s ease-out}
+@keyframes glow{0%{box-shadow:0 0 0 2px var(--acc)}100%{box-shadow:0 0 0 0 transparent}}
+.sym{font-size:17px;font-weight:700;color:var(--txt);text-decoration:none}.sym:hover{color:var(--acc)}
+.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#1b2740;color:var(--acc);margin-right:6px}
+.tag.a{background:#2a2140;color:#b79bff}.tag.r{background:#3a1d26;color:var(--bad)}
+.ring{--p:0;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:700;
+background:conic-gradient(var(--c) calc(var(--p)*1%),#222b3d 0)}.ring i{width:46px;height:46px;border-radius:50%;background:var(--card);
+display:grid;place-items:center;font-style:normal;font-size:13px}
+.full{grid-column:1/-1}.ai{color:#b4bfd3;font-size:13px;border-left:2px solid var(--line);padding-left:10px;margin-top:4px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+th{color:var(--dim);font-weight:500}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+#toast{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:9}
+#toast div{background:#1a2440;border:1px solid var(--acc);border-radius:12px;padding:10px 14px;max-width:340px;box-shadow:0 8px 30px #0008}
 </style></head><body><main>
-<h1>🐋 Whale Radar</h1><div id="status" class="dim">加载中…</div>
-<h2>巨鲸名单</h2><div id="chains" class="row"></div>
-<h2>胜率校准（推送后 24 小时实际上涨占比）</h2><div id="cal" class="row"></div>
-<h2>信号</h2><table id="signals"></table>
-<h2>巨鲸买入流水</h2><table id="feed"></table>
-</main><script>
-const $ = id => document.getElementById(id);
-const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-const time = ts => new Date(ts).toLocaleString('zh-CN', { hour12: false });
+<header><h1>🐋 Whale Radar</h1><span id="status" class="dim">加载中…</span><span class="sp"></span>
+<button id="snd">🔔 提示音：关</button><button id="en" class="pri">开启推送提醒</button></header>
+<h2>巨鲸名单与链路状态</h2><div id="chains" class="row"></div>
+<h2>信号</h2><div id="filter" class="row" style="margin-bottom:12px"></div><div id="signals" class="grid"></div>
+<h2>胜率校准 · 推送后 24 小时实际上涨占比</h2><div id="cal" class="row"></div>
+<h2>巨鲸买入流水</h2><div class="card" style="overflow:auto"><table id="feed"></table></div>
+</main><div id="toast"></div><script>
+const $ = id => document.getElementById(id), LS = localStorage;
+const h = (tag, cls, text, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; e.append(...kids); return e; };
+const q = p => p + (p.includes('?') ? '&' : '?') + 'k=' + encodeURIComponent(LS.k || '');
 const usd = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : (+n || 0).toFixed(0);
-const row = cells => { const tr = el('tr'); cells.forEach(c => tr.append(c instanceof Node ? c : el('td', c))); return tr; };
-async function load() {
-  const d = await (await fetch('/api/state')).json();
-  if (d.error) { $('status').textContent = '错误: ' + d.error; return; }
-  $('status').textContent = d.status ? `上次扫描 ${time(d.status.ts)} · ` + (d.status.error || JSON.stringify(d.status.report)) : '尚未扫描';
-  $('chains').replaceChildren(...Object.entries(d.chains).map(([n, m]) => {
-    const c = el('div', null, 'card'); c.append(el('b', n.toUpperCase()), el('br'));
-    c.append(m ? el('span', `${m.count} 个地址（候选 ${m.candidates}）`, m.short ? 'bad' : 'good') : el('span', '未生成', 'bad'));
-    if (m) c.append(el('br'), el('span', time(m.updated), 'dim')); return c; }));
-  $('cal').replaceChildren(...[0, 1, 2, 3, 4].map(b => { const n = d.cal[b + ':n'] || 0, w = d.cal[b + ':w'] || 0;
-    return el('div', `综合分 ${b * 20}-${b * 20 + 20}: ` + (n ? `${Math.round(w / n * 100)}%（${n} 条）` : '暂无样本'), 'card'); }));
-  $('signals').replaceChildren(row(['时间', '类型', '链', '代币', '金额', '质量/时机', '上涨概率', '分析'].map(t => el('th', t))),
-    ...d.signals.map(s => { const tok = el('td'), a = el('a', '$' + s.symbol); a.href = s.url || '#'; a.target = '_blank'; a.rel = 'noopener';
-      tok.append(a, el('div', `币龄 ${s.ageH}h · 流动性 $${usd(s.liq)}`, 'dim'));
-      const an = el('td', null, 'ai'); if (s.flags.length) an.append(el('div', '风险: ' + s.flags.join('；'), 'bad')); if (s.ai) an.append(el('div', s.ai.summary));
-      return row([time(s.ts), s.types.map(t => t === 'A' ? `共识×${s.whales}` : '新币首买').join(' '), s.chain, tok, s.eth.toFixed(2) + ' ETH',
-        `${s.Q} / ${s.T}`, Math.round(s.p * 100) + '%', an]); }));
-  $('feed').replaceChildren(row(['时间', '链', '代币', '金额', '巨鲸'].map(t => el('th', t))),
-    ...d.feed.map(b => row([time(b.ts), b.chain, '$' + b.symbol, b.eth.toFixed(2) + ' ETH', b.wallet])));
-}
-load(); setInterval(load, 30000);
-</script></body></html>
+const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前'; };
+const age = x => x >= 48 ? (x / 24).toFixed(1) + ' 天' : x + ' 小时';
+const NAMES = { sol: 'Solana', base: 'Base', bsc: 'BSC', robinhood: 'Robinhood' };
+let data = { signals: [] }, filter = 'all', ac = null, sound = LS.snd === '1', fresh = new Set(), first = true;
+
+function toast(msg, ms = 8000) { const d = h('div', '', msg); $('toast').append(d); setTimeout(() => d.remove(), ms); }
+function beep() { if (!sound || !ac) return; [880, 1175].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain();
+  o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.15, ac.currentTime + i * .18);
+  g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + i * .18 + .3); o.start(ac.currentTime + i * .18); o.stop(ac.currentTime + i * .18 + .32); }); }
+const label = s => s.types.map(t => t === 'A' ? '共识×' + s.whales : '新币首买').join(' + ');
+
+function card(s) {
+  const c = s.p >= .5 ? 'var(--ok)' : s.p >= .35 ? 'var(--warn)' : 'var(--bad)';
+  const ring = h('div', 'ring', null, h('i', '', Math.round(s.p * 100) + '%')); ring.style.cssText = `--p:${s.p * 100};--c:${c}`;
+  const a = h('a', 'sym', '$' + s.symbol); a.href = s.url || '#'; a.target = '_blank'; a.rel = 'noopener';
+  const tags = h('div', '', null, ...s.types.map(t => h('span', 'tag' + (t === 'A' ? ' a' : ''), t === 'A' ? '巨鲸共识 ×' + s.whales : '新币首买')),
+    h('span', 'tag', NAMES[s.chain]), h('span', 'dim', ago(s.ts)));
+  const el = h('div', 'card sig' + (fresh.has(s.id) ? ' new' : ''), null,
+    h('div', '', null, tags, a, h('span', 'dim', '  ' + (s.name || ''))), ring,
+    h('div', 'full', `买入 ${s.eth.toFixed(2)} ETH ($${usd(s.usd)}) · 币龄 ${age(s.ageH)} · 流动性 $${usd(s.liq)} · FDV $${usd(s.fdv)} · 24h ${s.chg24 >= 0 ? '+' : ''}${s.chg24}%`),
+    h('div', 'full dim', `质量 ${s.Q} · 时机 ${s.T} · 该档已结算样本 ${s.samples}`));
+  if (s.flags.length) el.append(h('div', 'full', null, ...s.flags.map(f => h('span', 'tag r', f))));
+  if (s.ai) el.append(h('div', 'full ai', s.ai.summary, ...(s.ai.bull || []).map(x =>
