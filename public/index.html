@@ -7,53 +7,58 @@
 font:14px/1.55 -apple-system,"PingFang SC","Segoe UI",sans-serif}
 main{max-width:1180px;margin:auto;padding:20px 16px 60px}
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0;letter-spacing:.3px}
-h2{font-size:13px;color:var(--dim);font-weight:600;margin:28px 0 10px;text-transform:uppercase;letter-spacing:1px}
+h2{font-size:13px;color:var(--dim);font-weight:600;margin:28px 0 10px;letter-spacing:1px}
 .sp{flex:1}.dim{color:var(--dim)}.ok{color:var(--ok)}.bad{color:var(--bad)}
 button,.chip{background:var(--card);border:1px solid var(--line);color:var(--txt);border-radius:999px;padding:6px 14px;font:inherit;cursor:pointer}
 button.pri{background:linear-gradient(135deg,#3b7bff,#7a5cff);border:0;font-weight:600}.chip.on{border-color:var(--acc);color:var(--acc)}
 .row{display:flex;gap:10px;flex-wrap:wrap}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr))}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
-.stat{min-width:150px;flex:1}.stat b{font-size:22px;display:block}
+.stat{min-width:200px;flex:1}.stat b{font-size:22px;display:block}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;background:var(--ok)}.dot.bad{background:var(--bad)}
-.sig{display:grid;grid-template-columns:1fr auto;gap:6px 12px}.sig.new{animation:glow 2.4s ease-out}
+.sig{display:grid;grid-template-columns:1fr auto;gap:6px 12px}.sig.new{animation:glow 3s ease-out}
 @keyframes glow{0%{box-shadow:0 0 0 2px var(--acc)}100%{box-shadow:0 0 0 0 transparent}}
 .sym{font-size:17px;font-weight:700;color:var(--txt);text-decoration:none}.sym:hover{color:var(--acc)}
-.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#1b2740;color:var(--acc);margin-right:6px}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:#1b2740;color:var(--acc);margin:0 6px 4px 0}
 .tag.a{background:#2a2140;color:#b79bff}.tag.r{background:#3a1d26;color:var(--bad)}
-.ring{--p:0;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font-weight:700;
-background:conic-gradient(var(--c) calc(var(--p)*1%),#222b3d 0)}.ring i{width:46px;height:46px;border-radius:50%;background:var(--card);
-display:grid;place-items:center;font-style:normal;font-size:13px}
-.full{grid-column:1/-1}.ai{color:#b4bfd3;font-size:13px;border-left:2px solid var(--line);padding-left:10px;margin-top:4px}
-table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}
+.ring{width:58px;height:58px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--c) calc(var(--p)*1%),#222b3d 0)}
+.ring i{width:46px;height:46px;border-radius:50%;background:var(--card);display:grid;place-items:center;font-style:normal;font-size:13px;font-weight:700}
+.full{grid-column:1/-1}.ai{color:#b4bfd3;font-size:13px;border-left:2px solid var(--line);padding-left:10px}.ai div{margin-top:2px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;font-size:13px;white-space:nowrap}
 th{color:var(--dim);font-weight:500}.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
+.empty{padding:30px;text-align:center;color:var(--dim);grid-column:1/-1}
 #toast{position:fixed;right:16px;bottom:16px;display:grid;gap:8px;z-index:9}
 #toast div{background:#1a2440;border:1px solid var(--acc);border-radius:12px;padding:10px 14px;max-width:340px;box-shadow:0 8px 30px #0008}
 </style></head><body><main>
 <header><h1>🐋 Whale Radar</h1><span id="status" class="dim">加载中…</span><span class="sp"></span>
-<button id="snd">🔔 提示音：关</button><button id="en" class="pri">开启推送提醒</button></header>
+<button id="snd"></button><button id="en" class="pri">开启推送提醒</button></header>
 <h2>巨鲸名单与链路状态</h2><div id="chains" class="row"></div>
 <h2>信号</h2><div id="filter" class="row" style="margin-bottom:12px"></div><div id="signals" class="grid"></div>
 <h2>胜率校准 · 推送后 24 小时实际上涨占比</h2><div id="cal" class="row"></div>
 <h2>巨鲸买入流水</h2><div class="card" style="overflow:auto"><table id="feed"></table></div>
 </main><div id="toast"></div><script>
-const $ = id => document.getElementById(id), LS = localStorage;
+const $ = id => document.getElementById(id), LS = localStorage, TITLE = 'Whale Radar';
 const h = (tag, cls, text, ...kids) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; e.append(...kids); return e; };
 const q = p => p + (p.includes('?') ? '&' : '?') + 'k=' + encodeURIComponent(LS.k || '');
 const usd = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : (+n || 0).toFixed(0);
 const ago = ts => { const m = Math.round((Date.now() - ts) / 60e3); return m < 1 ? '刚刚' : m < 60 ? m + ' 分钟前' : m < 1440 ? Math.round(m / 60) + ' 小时前' : Math.round(m / 1440) + ' 天前'; };
 const age = x => x >= 48 ? (x / 24).toFixed(1) + ' 天' : x + ' 小时';
 const NAMES = { sol: 'Solana', base: 'Base', bsc: 'BSC', robinhood: 'Robinhood' };
-let data = { signals: [] }, filter = 'all', ac = null, sound = LS.snd === '1', fresh = new Set(), first = true;
-
-function toast(msg, ms = 8000) { const d = h('div', '', msg); $('toast').append(d); setTimeout(() => d.remove(), ms); }
-function beep() { if (!sound || !ac) return; [880, 1175].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain();
-  o.frequency.value = f; o.connect(g); g.connect(ac.destination); g.gain.setValueAtTime(.15, ac.currentTime + i * .18);
-  g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + i * .18 + .3); o.start(ac.currentTime + i * .18); o.stop(ac.currentTime + i * .18 + .32); }); }
 const label = s => s.types.map(t => t === 'A' ? '共识×' + s.whales : '新币首买').join(' + ');
+let data = { signals: [], chains: {}, feed: [], cal: {} }, filter = 'all', ac = null, sound = LS.snd === '1', first = true;
+const fresh = new Set();
+
+function toast(msg, ms = 9000) { const d = h('div', '', msg); $('toast').append(d); setTimeout(() => d.remove(), ms); }
+function beep() {
+  if (!sound || !ac) return;
+  [880, 1175].forEach((f, i) => { const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + i * .18;
+    o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+    g.gain.setValueAtTime(.15, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.start(t); o.stop(t + .32); });
+}
 
 function card(s) {
   const c = s.p >= .5 ? 'var(--ok)' : s.p >= .35 ? 'var(--warn)' : 'var(--bad)';
   const ring = h('div', 'ring', null, h('i', '', Math.round(s.p * 100) + '%')); ring.style.cssText = `--p:${s.p * 100};--c:${c}`;
+  ring.title = '推送后 24 小时价格上涨的估计概率';
   const a = h('a', 'sym', '$' + s.symbol); a.href = s.url || '#'; a.target = '_blank'; a.rel = 'noopener';
   const tags = h('div', '', null, ...s.types.map(t => h('span', 'tag' + (t === 'A' ? ' a' : ''), t === 'A' ? '巨鲸共识 ×' + s.whales : '新币首买')),
     h('span', 'tag', NAMES[s.chain]), h('span', 'dim', ago(s.ts)));
@@ -62,4 +67,91 @@ function card(s) {
     h('div', 'full', `买入 ${s.eth.toFixed(2)} ETH ($${usd(s.usd)}) · 币龄 ${age(s.ageH)} · 流动性 $${usd(s.liq)} · FDV $${usd(s.fdv)} · 24h ${s.chg24 >= 0 ? '+' : ''}${s.chg24}%`),
     h('div', 'full dim', `质量 ${s.Q} · 时机 ${s.T} · 该档已结算样本 ${s.samples}`));
   if (s.flags.length) el.append(h('div', 'full', null, ...s.flags.map(f => h('span', 'tag r', f))));
-  if (s.ai) el.append(h('div', 'full ai', s.ai.summary, ...(s.ai.bull || []).map(x =>
+  if (s.ai) el.append(h('div', 'full ai', null, h('div', '', s.ai.summary),
+    ...(s.ai.bull || []).map(x => h('div', 'ok', '▲ ' + x)), ...(s.ai.bear || []).map(x => h('div', 'bad', '▼ ' + x))));
+  el.append(h('div', 'full dim mono', `合约 ${s.token}`), h('div', 'full dim mono', `巨鲸 ${s.wallet}`));
+  return el;
+}
+
+function render() {
+  const cur = data.cur;
+  $('status').replaceChildren(h('span', 'dot' + (!cur || cur.error || Date.now() - cur.ts > 5 * 60e3 ? ' bad' : '')),
+    cur ? `上次扫描 ${ago(cur.ts)}` + (cur.error ? ' · ' + cur.error : '') : '尚未扫描');
+  $('chains').replaceChildren(...Object.keys(NAMES).map(n => {
+    const m = data.chains[n], rep = n === 'sol' ? (m ? 'ok' : '') : cur?.report?.[n];
+    const c = h('div', 'card stat', null, h('span', 'dim', NAMES[n]),
+      h('b', m && !m.short ? 'ok' : 'bad', m?.count != null ? m.count + ' 个地址' : '未生成'));
+    if (m) c.append(h('div', 'dim', `候选 ${m.candidates ?? '-'} · 更新于 ${ago(m.updated)}`));
+    if (m?.short) c.append(h('div', 'bad', '达标地址不足 100'));
+    if (m?.error) c.append(h('div', 'bad', '刷新失败: ' + m.error));
+    c.append(h('div', rep === 'ok' ? 'dim' : 'bad', null, h('span', 'dot' + (rep === 'ok' ? '' : ' bad')),
+      n === 'sol' ? (m ? '实时回调' : '等待名单') : rep === 'ok' ? '扫描正常' : (rep || '等待首次扫描')));
+    return c; }));
+  $('filter').replaceChildren(...[['all', '全部'], ['A', '巨鲸共识'], ['B', '新币首买'], ...Object.entries(NAMES)].map(([k, t]) => {
+    const b = h('span', 'chip' + (filter === k ? ' on' : ''), t); b.onclick = () => { filter = k; render(); }; return b; }));
+  const list = data.signals.filter(s => filter === 'all' || s.types.includes(filter) || s.chain === filter);
+  $('signals').replaceChildren(...(list.length ? list.map(card) : [h('div', 'empty', '暂无信号。巨鲸买入满足规则时会出现在这里')]));
+  $('cal').replaceChildren(...[0, 1, 2, 3, 4].map(b => { const n = data.cal[b + ':n'] || 0, w = data.cal[b + ':w'] || 0;
+    return h('div', 'card stat', null, h('span', 'dim', `综合分 ${b * 20}–${b * 20 + 20}`),
+      h('b', '', n ? Math.round(w / n * 100) + '%' : '—'), h('div', 'dim', n ? n + ' 条已结算' : '暂无样本')); }));
+  $('feed').replaceChildren(h('tr', '', null, ...['时间', '链', '代币', '金额', '巨鲸'].map(t => h('th', '', t))),
+    ...data.feed.map(b => h('tr', '', null, h('td', '', ago(b.ts)), h('td', '', NAMES[b.chain]), h('td', '', '$' + b.symbol),
+      h('td', '', b.eth.toFixed(2) + ' ETH'), h('td', 'mono dim', b.wallet))));
+  $('snd').textContent = '🔔 提示音：' + (sound ? '开' : '关');
+}
+
+function alertNew(news) {
+  news.forEach(s => fresh.add(s.id));
+  beep();
+  news.slice(0, 3).forEach(s => toast(`🐋 ${NAMES[s.chain]} $${s.symbol} · ${label(s)} · ${s.eth.toFixed(2)} ETH · 约 ${Math.round(s.p * 100)}%`));
+  if (document.hidden) document.title = `(${news.length}) 新信号 · ${TITLE}`;
+  // 后台推送没开通时, 用页面自己发系统通知(需保持页面打开)
+  if (LS.push !== '1' && 'Notification' in window && Notification.permission === 'granted')
+    news.slice(0, 3).forEach(s => new Notification(`🐋 ${NAMES[s.chain]} $${s.symbol} · ${label(s)}`,
+      { body: `${s.eth.toFixed(2)} ETH · 上涨概率约 ${Math.round(s.p * 100)}%`, tag: s.id }));
+}
+
+async function load(full) {
+  try {
+    const r = await fetch(q('/api/state' + (full ? '?full=1' : '')));
+    if (r.status === 401) { const k = prompt('请输入看板口令'); if (!k) return; LS.k = k; return load(full); }
+    const d = await r.json();
+    if (d.error) { $('status').textContent = '错误: ' + d.error; return; }
+    Object.assign(data, d);
+    const last = +LS.last || 0, news = d.signals.filter(s => s.ts > last);
+    if (d.signals.length) LS.last = Math.max(last, ...d.signals.map(s => s.ts));
+    if (news.length && last) { if (first) news.forEach(s => fresh.add(s.id)); else alertNew(news); }
+    first = false;
+    render();
+  } catch (e) { $('status').textContent = '网络错误: ' + e.message; }
+}
+
+async function enable() {
+  ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+  if (!('Notification' in window)) return toast('此浏览器不支持系统通知，仅有页内提醒。iPhone 请先"添加到主屏幕"再打开');
+  if (await Notification.requestPermission() !== 'granted') return toast('通知权限被拒绝，请在浏览器设置里允许本站通知');
+  try {
+    const { key } = await (await fetch(q('/api/push'))).json();
+    if (!key) throw new Error('服务端未配置 VAPID 密钥');
+    const reg = await navigator.serviceWorker.register('/sw.js?k=' + encodeURIComponent(LS.k || ''));
+    await navigator.serviceWorker.ready;
+    const bin = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const sub = await Promise.race([reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bin }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('订阅超时，当前网络连不上浏览器的推送服务')), 12000))]);
+    const r = await fetch(q('/api/push'), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ endpoint: sub.endpoint }) });
+    if (!r.ok) throw new Error((await r.json()).error || '登记失败');
+    LS.push = '1'; $('en').textContent = '✓ 后台推送已开启'; toast('后台推送已开启，关闭页面也能收到');
+  } catch (e) {
+    LS.push = ''; $('en').textContent = '✓ 页内提醒已开启';
+    toast('后台推送不可用（' + e.message + '）。已改用页内提醒，需保持本页打开', 14000);
+  }
+}
+
+$('en').onclick = enable;
+$('snd').onclick = () => { sound = !sound; LS.snd = sound ? '1' : ''; ac = ac || new (window.AudioContext || window.webkitAudioContext)(); render(); beep(); };
+if (LS.push === '1') $('en').textContent = '✓ 后台推送已开启';
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { document.title = TITLE; load(); } });
+load(true);
+setInterval(() => load(), 30000);            // 轻量轮询: 仅信号与状态
+setInterval(() => load(true), 5 * 60000);    // 完整数据: 流水与校准
+</script></body></html>
